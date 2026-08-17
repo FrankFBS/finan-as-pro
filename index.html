@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinançasPro</title>
+    
+    <!-- Tailwind CSS para Estilização -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome para Ícones -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Chart.js para o Gráfico -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            blue: '#3b82f6',
+                            green: '#10b981',
+                            red: '#ef4444',
+                            orange: '#f59e0b',
+                            gray: '#f3f4f6',
+                            dark: '#1f2937'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #f9fafb; color: #374151; }
+        .card-shadow { box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03); }
+        .glass-modal { background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(4px); }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
+        
+        /* Ocultar scrollbar na tabela para manter visual limpo, mas permitir scroll */
+        .table-container { scrollbar-width: thin; }
+    </style>
+</head>
+<body class="font-sans antialiased h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-gray-200 px-6 py-4 flex flex-col sm:flex-row justify-between items-center z-10 shrink-0 gap-4 sm:gap-0">
+        <div class="flex items-center gap-3">
+            <div class="bg-blue-600 text-white p-2 rounded-lg">
+                <i class="fa-solid fa-wallet text-xl"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold text-gray-900 leading-tight">FinançasPro</h1>
+                <p class="text-xs text-gray-500">Controle inteligente, metas e nuvem</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
+            <!-- Seletor de Mês/Ano -->
+            <div class="flex items-center bg-gray-100 rounded-lg p-1">
+                <button id="prevMonthBtn" class="px-3 py-1 text-gray-600 hover:text-gray-900 hover:bg-gray-200 rounded transition"><i class="fa-solid fa-chevron-left"></i></button>
+                <div class="px-4 font-semibold text-gray-700 min-w-[120px] text-center" id="currentMonthDisplay">Agosto 2026</div>
+                <button id="nextMonthBtn" class="px-3 py-1 text-gray-600 hover:text-gray-900 hover:bg-gray-200 rounded transition"><i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+
+            <!-- Status de Nuvem -->
+            <div id="cloudStatus" class="flex items-center gap-2 text-sm font-medium text-blue-600 bg-blue-50 px-4 py-2 rounded-lg border border-blue-100">
+                <i class="fa-solid fa-cloud-arrow-up animate-pulse" id="cloudIcon"></i>
+                <span id="cloudText">Conectando...</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content (Scrollable) -->
+    <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <div class="max-w-7xl mx-auto space-y-6">
+            
+            <!-- Cards de Resumo -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Saldo -->
+                <div class="bg-white p-5 rounded-2xl card-shadow border border-gray-100 relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-sm font-semibold text-gray-500 uppercase tracking-wider">Saldo Atual</p>
+                            <h2 class="text-3xl font-bold text-gray-900 mt-1" id="card-saldo-value">R$ 0,00</h2>
+                            <p class="text-sm font-medium mt-2" id="card-saldo-status">Calculando...</p>
+                        </div>
+                        <div class="bg-blue-50 text-blue-500 p-3 rounded-xl">
+                            <i class="fa-solid fa-scale-balanced text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Entradas -->
+                <div class="bg-white p-5 rounded-2xl card-shadow border border-gray-100">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-sm font-semibold text-gray-500 uppercase tracking-wider">Entradas do Mês</p>
+                            <h2 class="text-3xl font-bold text-brand-green mt-1" id="card-entradas-value">R$ 0,00</h2>
+                            <p class="text-sm text-gray-500 mt-2">Recebidas no mês</p>
+                        </div>
+                        <div class="bg-green-50 text-brand-green p-3 rounded-xl">
+                            <i class="fa-solid fa-arrow-trend-up text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Saídas -->
+                <div class="bg-white p-5 rounded-2xl card-shadow border border-gray-100">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-sm font-semibold text-gray-500 uppercase tracking-wider">Saídas / Despesas</p>
+                            <h2 class="text-3xl font-bold text-brand-red mt-1" id="card-saidas-value">R$ 0,00</h2>
+                            <p class="text-sm text-gray-500 mt-2">Gastos totais do mês</p>
+                        </div>
+                        <div class="bg-red-50 text-brand-red p-3 rounded-xl">
+                            <i class="fa-solid fa-arrow-trend-down text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Contas a Pagar -->
+                <div class="bg-white p-5 rounded-2xl card-shadow border border-gray-100">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-sm font-semibold text-gray-500 uppercase tracking-wider">Contas a Pagar</p>
+                            <h2 class="text-3xl font-bold text-brand-orange mt-1" id="card-contas-value">R$ 0,00</h2>
+                            <p class="text-sm text-gray-500 mt-2" id="card-contas-status">0 conta(s) pendente(s)</p>
+                        </div>
+                        <div class="bg-orange-50 text-brand-orange p-3 rounded-xl">
+                            <i class="fa-solid fa-clock text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Meta de Economia -->
+            <div class="bg-white p-6 rounded-2xl card-shadow border border-gray-100">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4">
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+                            <i class="fa-solid fa-bullseye text-blue-500"></i> Meta de Economia Mensal
+                        </h3>
+                        <p class="text-sm text-gray-500">Defina quanto você deseja guardar ou economizar neste mês.</p>
+                    </div>
+                    <div class="flex items-center gap-3 w-full sm:w-auto justify-between">
+                        <span class="text-sm font-medium text-gray-700" id="goal-display-value">Meta: R$ 1.000,00</span>
+                        <button onclick="openGoalModal()" class="text-sm px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition flex items-center gap-2">
+                            <i class="fa-solid fa-pen text-xs"></i> Alterar Meta
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="w-full bg-gray-200 rounded-full h-2.5 mb-2 overflow-hidden">
+                    <div id="goal-progress-bar" class="bg-brand-green h-2.5 rounded-full transition-all duration-1000 ease-out" style="width: 0%"></div>
+                </div>
+                
+                <div class="flex justify-between text-xs sm:text-sm">
+                    <span class="text-gray-600" id="goal-economizado-text">Economizado: R$ 0,00</span>
+                    <span class="font-medium text-gray-700" id="goal-percentage-text">0% alcançado</span>
+                </div>
+            </div>
+
+            <!-- Gráfico e Ações Rápidas -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                <!-- Gráfico -->
+                <div class="bg-white p-6 rounded-2xl card-shadow border border-gray-100 lg:col-span-2">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-bold text-gray-900">Visão Gráfica</h3>
+                        <div class="bg-gray-100 rounded-lg p-1 hidden sm:flex text-sm">
+                            <button class="px-3 py-1 bg-white rounded shadow-sm text-gray-800 font-medium">Mensal</button>
+                        </div>
+                    </div>
+                    <div class="relative h-[250px] w-full">
+                        <canvas id="mainChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Ações Rápidas -->
+                <div class="bg-white p-6 rounded-2xl card-shadow border border-gray-100 flex flex-col">
+                    <h3 class="text-lg font-bold text-gray-900 mb-2">Ações Rápidas</h3>
+                    <p class="text-sm text-gray-500 mb-6">Adicione rapidamente novas entradas, saídas ou contas a pagar.</p>
+                    
+                    <div class="space-y-3 flex-1">
+                        <button onclick="openTransactionModal('Entrada')" class="w-full bg-brand-green hover:bg-green-600 text-white font-medium py-3 px-4 rounded-xl shadow-sm transition transform hover:-translate-y-0.5 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-circle-plus"></i> Nova Entrada (Receita)
+                        </button>
+                        <button onclick="openTransactionModal('Saída')" class="w-full bg-brand-red hover:bg-red-600 text-white font-medium py-3 px-4 rounded-xl shadow-sm transition transform hover:-translate-y-0.5 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-circle-minus"></i> Nova Despesa / Saída
+                        </button>
+                        <button onclick="openTransactionModal('Conta')" class="w-full bg-brand-orange hover:bg-orange-500 text-white font-medium py-3 px-4 rounded-xl shadow-sm transition transform hover:-translate-y-0.5 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-file-invoice-dollar"></i> Conta a Pagar / Boleto
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabela de Movimentações -->
+            <div class="bg-white rounded-2xl card-shadow border border-gray-100 overflow-hidden flex flex-col">
+                <!-- Abas -->
+                <div class="border-b border-gray-200 px-2 sm:px-6 flex overflow-x-auto">
+                    <button class="tab-btn active text-blue-600 border-b-2 border-blue-600 font-medium px-4 py-4 whitespace-nowrap text-sm" data-tab="Todas">Todas as Movimentações</button>
+                    <button class="tab-btn text-gray-500 hover:text-gray-700 font-medium px-4 py-4 whitespace-nowrap text-sm border-b-2 border-transparent" data-tab="Entrada">Entradas</button>
+                    <button class="tab-btn text-gray-500 hover:text-gray-700 font-medium px-4 py-4 whitespace-nowrap text-sm border-b-2 border-transparent" data-tab="Saída">Saídas</button>
+                    <button class="tab-btn text-gray-500 hover:text-gray-700 font-medium px-4 py-4 whitespace-nowrap text-sm border-b-2 border-transparent" data-tab="Conta">Contas a Pagar / Pagas</button>
+                </div>
+
+                <!-- Busca e Filtro -->
+                <div class="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+                    <div class="relative w-full max-w-md">
+                        <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                        <input type="text" id="searchInput" placeholder="Buscar por descrição..." class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm">
+                    </div>
+                    <div class="text-sm text-gray-500 hidden sm:block">
+                        <span id="itemCountDisplay">0</span> item(s) encontrado(s)
+                    </div>
+                </div>
+
+                <!-- Tabela -->
+                <div class="overflow-x-auto table-container">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-white text-xs uppercase tracking-wider text-gray-500 border-b border-gray-200">
+                                <th class="p-4 font-semibold">Data</th>
+                                <th class="p-4 font-semibold">Descrição</th>
+                                <th class="p-4 font-semibold">Categoria</th>
+                                <th class="p-4 font-semibold">Tipo</th>
+                                <th class="p-4 font-semibold">Status</th>
+                                <th class="p-4 font-semibold text-right">Valor</th>
+                                <th class="p-4 font-semibold text-center">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="divide-y divide-gray-100 text-sm">
+                            <!-- Linhas injetadas via JS -->
+                        </tbody>
+                    </table>
+                    
+                    <!-- Estado Vazio -->
+                    <div id="emptyState" class="hidden flex flex-col items-center justify-center py-12 text-gray-400">
+                        <i class="fa-regular fa-folder-open text-4xl mb-3"></i>
+                        <p>Nenhuma movimentação encontrada neste período.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Espaço inferior para scroll em mobile -->
+            <div class="h-10"></div>
+        </div>
+    </main>
+
+    <!-- MODALS -->
+
+    <!-- Modal Nova Transação -->
+    <div id="transactionModal" class="fixed inset-0 glass-modal z-50 hidden flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden transform scale-95 transition-transform duration-300" id="transactionModalContent">
+            <div class="p-5 border-b border-gray-100 flex justify-between items-center" id="modalHeader">
+                <h3 class="text-lg font-bold text-gray-900" id="modalTitle">Nova Transação</h3>
+                <button onclick="closeTransactionModal()" class="text-gray-400 hover:text-gray-700 transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            
+            <form id="transactionForm" class="p-5 space-y-4">
+                <input type="hidden" id="txId">
+                <input type="hidden" id="txType">
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Data</label>
+                        <input type="date" id="txDate" required class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Valor (R$)</label>
+                        <input type="number" id="txValue" step="0.01" min="0" required placeholder="0.00" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Descrição</label>
+                    <input type="text" id="txDesc" required placeholder="Ex: Supermercado, Salário, Internet" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm">
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Categoria</label>
+                        <select id="txCategory" required class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm bg-white">
+                            <option value="Alimentação">Alimentação</option>
+                            <option value="Moradia">Moradia</option>
+                            <option value="Transporte">Transporte</option>
+                            <option value="Saúde">Saúde</option>
+                            <option value="Lazer">Lazer</option>
+                            <option value="Salário">Salário</option>
+                            <option value="Serviços">Serviços / Contas</option>
+                            <option value="Outros">Outros</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Status</label>
+                        <select id="txStatus" required class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm bg-white">
+                            <!-- Opções preenchidas via JS dependendo do tipo -->
+                        </select>
+                    </div>
+                </div>
+
+                <div class="pt-4 flex gap-3">
+                    <button type="button" onclick="closeTransactionModal()" class="flex-1 py-2.5 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition">Cancelar</button>
+                    <button type="submit" class="flex-1 py-2.5 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition" id="saveBtn">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Metas -->
+    <div id="goalModal" class="fixed inset-0 glass-modal z-50 hidden flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden transform scale-95 transition-transform duration-300">
+            <div class="p-5 border-b border-gray-100 flex justify-between items-center">
+                <h3 class="text-lg font-bold text-gray-900">Alterar Meta</h3>
+                <button onclick="closeGoalModal()" class="text-gray-400 hover:text-gray-700 transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form id="goalForm" class="p-5 space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-600 mb-1">Nova Meta de Economia (R$)</label>
+                    <input type="number" id="newGoalValue" step="100" min="0" required placeholder="1000.00" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+                <div class="pt-2 flex gap-3">
+                    <button type="button" onclick="closeGoalModal()" class="flex-1 py-2.5 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition">Cancelar</button>
+                    <button type="submit" class="flex-1 py-2.5 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition">Salvar Meta</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, addDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Firebase Config and Init
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'financas-pro-v1';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+            // Fallback mock config se rodado fora do ambiente
+            projectId: "mock-project"
+        };
+        
+        let app, db, auth, userId;
+        let isCloudConnected = false;
+
+        // Estado da Aplicação
+        let allTransactions = []; // Todas as transações do banco
+        let displayedTransactions = []; // Transações filtradas pelo mês
+        let currentMonth = new Date().getMonth(); // 0-11
+        let currentYear = new Date().getFullYear();
+        let savingsGoal = 1000;
+        let currentTab = 'Todas';
+        let searchQuery = '';
+        
+        let chartInstance = null;
+        
+        const monthNames = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+
+        // Formatadores
+        const formatCurrency = (value) => {
+            return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+        };
+        
+        const formatDateToBR = (dateString) => {
+            if(!dateString) return '';
+            const [y, m, d] = dateString.split('-');
+            return `${d}/${m}/${y}`;
+        };
+
+        // Inicializar Firebase
+        async function initApp() {
+            try {
+                if (firebaseConfig.projectId !== "mock-project") {
+                    app = initializeApp(firebaseConfig);
+                    db = getFirestore(app);
+                    auth = getAuth(app);
+                    
+                    updateCloudStatus('Conectando...', 'fa-cloud-arrow-up animate-pulse', 'text-blue-600', 'bg-blue-50');
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                    
+                    userId = auth.currentUser?.uid;
+                    
+                    if (userId) {
+                        updateCloudStatus('Salvo na Nuvem', 'fa-cloud-check', 'text-brand-green', 'bg-green-50', 'border-green-100');
+                        isCloudConnected = true;
+                        setupRealtimeListeners();
+                    } else {
+                        throw new Error("Usuário não autenticado");
+                    }
+                } else {
+                    // Modo Local (Fallback)
+                    updateCloudStatus('Modo Local', 'fa-cloud-xmark', 'text-gray-500', 'bg-gray-100');
+                    loadLocalData(); // Load mock data or localStorage if needed
+                    updateUI();
+                }
+            } catch (error) {
+                console.error("Erro na inicialização:", error);
+                updateCloudStatus('Erro de Nuvem', 'fa-cloud-xmark', 'text-red-500', 'bg-red-50', 'border-red-100');
+                updateUI(); // Renderiza vazio
+            }
+        }
+
+        function updateCloudStatus(text, iconClass, textColorClass, bgColorClass, borderColorClass = '') {
+            const statusDiv = document.getElementById('cloudStatus');
+            const icon = document.getElementById('cloudIcon');
+            const textSpan = document.getElementById('cloudText');
+            
+            statusDiv.className = `flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-lg border ${textColorClass} ${bgColorClass} ${borderColorClass}`;
+            icon.className = `fa-solid ${iconClass}`;
+            textSpan.textContent = text;
+        }
+
+        function setupRealtimeListeners() {
+            if (!userId) return;
+
+            // Escutar Transações (Regra 2: Busca tudo, sem queries complexas, filtraremos no JS)
+            const txRef = collection(db, 'artifacts', appId, 'users', userId, 'transactions');
+            onSnapshot(txRef, (snapshot) => {
+                allTransactions = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+                // Ordenar por data decrescente
+                allTransactions.sort((a, b) => new Date(b.date) - new Date(a.date));
+                updateUI();
+            }, (error) => {
+                console.error("Erro ao escutar transações:", error);
+            });
+
+            // Escutar Meta (Settings)
+            const settingsRef = doc(db, 'artifacts', appId, 'users', userId, 'settings', 'userPreferences');
+            onSnapshot(settingsRef, (docSnap) => {
+                if (docSnap.exists() && docSnap.data().savingsGoal) {
+                    savingsGoal = docSnap.data().savingsGoal;
+                } else {
+                    savingsGoal = 1000; // default
+                }
+                updateGoalUI();
+            });
+        }
+
+        function getDaysInMonth(month, year) {
+            return new Date(year, month + 1, 0).getDate();
+        }
+
+        // Atualizar a Interface do Usuário (UI)
+        function updateUI() {
+            // 1. Filtrar transações pelo mês e ano selecionados
+            const monthStr = (currentMonth + 1).toString().padStart(2, '0');
+            const searchPrefix = `${currentYear}-${monthStr}`;
+            
+            displayedTransactions = allTransactions.filter(tx => tx.date.startsWith(searchPrefix));
+
+            // Atualizar cabeçalho do mês
+            document.getElementById('currentMonthDisplay').textContent = `${monthNames[currentMonth]} ${currentYear}`;
+
+            calculateTotalsAndRenderCards();
+            renderTable();
+            renderChart();
+            updateGoalUI();
+        }
+
+        function calculateTotalsAndRenderCards() {
+            let totalEntradas = 0;
+            let totalSaidas = 0;
+            let contasPagas = 0;
+            let contasPendentes = 0;
+            let qtdContasPendentes = 0;
+
+            displayedTransactions.forEach(tx => {
+                const val = parseFloat(tx.value) || 0;
+                
+                if (tx.type === 'Entrada') {
+                    totalEntradas += val;
+                } else if (tx.type === 'Saída') {
+                    totalSaidas += val;
+                } else if (tx.type === 'Conta') {
+                    // Contas podem estar pagas ou pendentes
+                    if (tx.status === 'Paga') {
+                        totalSaidas += val; // Conta paga entra como despesa do mês
+                        contasPagas += val;
+                    } else {
+                        contasPendentes += val;
+                        qtdContasPendentes++;
+                    }
+                }
+            });
+
+            const saldo = totalEntradas - totalSaidas;
+
+            // Atualizar UI
+            document.getElementById('card-entradas-value').textContent = formatCurrency(totalEntradas);
+            document.getElementById('card-saidas-value').textContent = formatCurrency(totalSaidas);
+            
+            const saldoEl = document.getElementById('card-saldo-value');
+            const saldoStatusEl = document.getElementById('card-saldo-status');
+            saldoEl.textContent = formatCurrency(saldo);
+            
+            if (saldo >= 0) {
+                saldoEl.className = 'text-3xl font-bold mt-1 text-gray-900';
+                saldoStatusEl.textContent = 'No positivo';
+                saldoStatusEl.className = 'text-sm font-medium mt-2 text-brand-green';
+            } else {
+                saldoEl.className = 'text-3xl font-bold mt-1 text-brand-red';
+                saldoStatusEl.textContent = 'No negativo';
+                saldoStatusEl.className = 'text-sm font-medium mt-2 text-brand-red';
+            }
+
+            document.getElementById('card-contas-value').textContent = formatCurrency(contasPendentes);
+            const contasStatusEl = document.getElementById('card-contas-status');
+            contasStatusEl.textContent = `${qtdContasPendentes} conta(s) pendente(s)`;
+            
+            if(qtdContasPendentes > 0) {
+                contasStatusEl.className = "text-sm mt-2 text-brand-orange font-medium";
+            } else {
+                contasStatusEl.className = "text-sm mt-2 text-gray-500";
+            }
+        }
+
+        function updateGoalUI() {
+            document.getElementById('goal-display-value').textContent = `Meta: ${formatCurrency(savingsGoal)}`;
+            document.getElementById('newGoalValue').value = savingsGoal;
+
+            // Calcular economia atual (Entradas - Saídas)
+            let economia = 0;
+            displayedTransactions.forEach(tx => {
+                const val = parseFloat(tx.value) || 0;
+                if (tx.type === 'Entrada') economia += val;
+                if (tx.type === 'Saída' || (tx.type === 'Conta' && tx.status === 'Paga')) economia -= val;
+            });
+
+            let percentage = 0;
+            if (savingsGoal > 0) {
+                percentage = (economia / savingsGoal) * 100;
+            }
+            if (economia < 0) percentage = 0;
+            if (percentage > 100) percentage = 100;
+
+            const progressBar = document.getElementById('goal-progress-bar');
+            progressBar.style.width = `${percentage}%`;
+            
+            // Mudar cor dependendo do progresso
+            if(percentage >= 100) {
+                progressBar.className = "h-2.5 rounded-full transition-all duration-1000 ease-out bg-brand-green";
+            } else if (percentage > 50) {
+                progressBar.className = "h-2.5 rounded-full transition-all duration-1000 ease-out bg-blue-500";
+            } else {
+                progressBar.className = "h-2.5 rounded-full transition-all duration-1000 ease-out bg-brand-orange";
+            }
+
+            document.getElementById('goal-economizado-text').textContent = `Economizado: ${formatCurrency(economia)}`;
+            document.getElementById('goal-percentage-text').textContent = `${percentage.toFixed(0)}% alcançado`;
+        }
+
+        function renderChart() {
+            let totalEntradas = 0;
+            let totalSaidas = 0;
+
+            displayedTransactions.forEach(tx => {
+                const val = parseFloat(tx.value) || 0;
+                if (tx.type === 'Entrada') totalEntradas += val;
+                if (tx.type === 'Saída' || (tx.type === 'Conta' && tx.status === 'Paga')) totalSaidas += val;
+            });
+
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Entradas', 'Saídas / Contas'],
+                    datasets: [{
+                        label: 'Valor no Mês',
+                        data: [totalEntradas, totalSaidas],
+                        backgroundColor: [
+                            '#10b981', // green
+                            '#ef4444'  // red
+                        ],
+                        borderRadius: 6,
+                        barThickness: 80
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return formatCurrency(context.raw);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { borderDash: [2, 4], color: '#f3f4f6' },
+                            ticks: {
+                                callback: function(value) {
+                                    if(value === 0) return '0';
+                                    return 'R$ ' + (value/1000).toFixed(0) + 'k';
+                                },
+                                font: { family: 'Inter' }
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { family: 'Inter', weight: '500' } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            const emptyState = document.getElementById('emptyState');
+            tbody.innerHTML = '';
+
+            // Filtrar por Aba e Busca
+            let filtered = displayedTransactions.filter(tx => {
+                if (currentTab !== 'Todas' && tx.type !== currentTab) return false;
+                if (searchQuery) {
+                    const q = searchQuery.toLowerCase();
+                    return tx.description.toLowerCase().includes(q) || tx.category.toLowerCase().includes(q);
+                }
+                return true;
+            });
+
+            document.getElementById('itemCountDisplay').textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                
+                filtered.forEach(tx => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-gray-50 transition border-b border-gray-50 group';
+                    
+                    // Configuração visual baseada no tipo
+                    let typeBadge = '';
+                    let valColor = '';
+                    let valPrefix = '';
+                    let statusBadge = '';
+
+                    if (tx.type === 'Entrada') {
+                        typeBadge = `<span class="bg-green-50 text-green-700 px-2 py-1 rounded text-xs font-medium border border-green-100">Entrada</span>`;
+                        valColor = 'text-brand-green font-semibold';
+                        valPrefix = '+ ';
+                        statusBadge = `<span class="text-gray-500 text-xs">Realizada</span>`;
+                    } else if (tx.type === 'Saída') {
+                        typeBadge = `<span class="bg-red-50 text-red-700 px-2 py-1 rounded text-xs font-medium border border-red-100">Saída</span>`;
+                        valColor = 'text-brand-red font-semibold';
+                        valPrefix = '- ';
+                        statusBadge = `<span class="bg-gray-100 text-gray-700 px-2 py-1 rounded-full text-xs">Paga</span>`;
+                    } else if (tx.type === 'Conta') {
+                        typeBadge = `<span class="bg-orange-50 text-orange-700 px-2 py-1 rounded text-xs font-medium border border-orange-100">Conta a Pagar</span>`;
+                        valColor = 'text-brand-red font-semibold';
+                        valPrefix = '- ';
+                        if (tx.status === 'Paga') {
+                            statusBadge = `<span class="bg-green-100 text-green-700 px-2 py-1 rounded-full text-xs font-medium flex items-center inline-flex gap-1">Paga <i class="fa-solid fa-check text-[10px]"></i></span>`;
+                        } else {
+                            statusBadge = `<span class="bg-orange-100 text-orange-700 px-2 py-1 rounded-full text-xs font-medium flex items-center inline-flex gap-1"><i class="fa-regular fa-clock text-[10px]"></i> Pendente</span>`;
+                        }
+                    }
+
+                    tr.innerHTML = `
+                        <td class="p-4 text-gray-500 whitespace-nowrap">${formatDateToBR(tx.date)}</td>
+                        <td class="p-4 font-medium text-gray-900">${tx.description}</td>
+                        <td class="p-4">
+                            <span class="bg-gray-100 text-gray-600 px-2.5 py-1 rounded text-xs">${tx.category}</span>
+                        </td>
+                        <td class="p-4">${typeBadge}</td>
+                        <td class="p-4">${statusBadge}</td>
+                        <td class="p-4 text-right ${valColor} whitespace-nowrap">${valPrefix}${formatCurrency(tx.value)}</td>
+                        <td class="p-4 text-center">
+                            <div class="flex justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button onclick="editTransaction('${tx.id}')" class="text-gray-400 hover:text-blue-600 p-1"><i class="fa-solid fa-pen-to-square"></i></button>
+                                <button onclick="deleteTransaction('${tx.id}')" class="text-gray-400 hover:text-red-600 p-1"><i class="fa-solid fa-trash"></i></button>
+                            </div>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+        }
+
+        // Ações de CRUD Firestore
+        window.saveTransactionToCloud = async function(txData) {
+            if (!isCloudConnected || !userId) {
+                console.warn("Modo local ou desconectado. Operação ignorada no Firestore.");
+                return;
+            }
+            try {
+                const saveBtn = document.getElementById('saveBtn');
+                const originalText = saveBtn.textContent;
+                saveBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Salvando...';
+                saveBtn.disabled = true;
+
+                if (txData.id) {
+                    // Update
+                    const id = txData.id;
+                    delete txData.id; // não salvar o id dentro do doc
+                    const docRef = doc(db, 'artifacts', appId, 'users', userId, 'transactions', id);
+                    await updateDoc(docRef, txData);
+                } else {
+                    // Create
+                    const colRef = collection(db, 'artifacts', appId, 'users', userId, 'transactions');
+                    await addDoc(colRef, txData);
+                }
+                closeTransactionModal();
+            } catch (error) {
+                console.error("Erro ao salvar:", error);
+                // Custom UI error would be nice, but keeping simple for now
+            } finally {
+                document.getElementById('saveBtn').innerHTML = 'Salvar';
+                document.getElementById('saveBtn').disabled = false;
+            }
+        };
+
+        window.deleteTransaction = async function(id) {
+            // Em vez de alert(), usamos confirm custom se possível, ou direto. 
+            // Como alert/confirm são proibidos, vou deletar direto para manter a fluidez 
+            // ou criar um modal de confirmação. Vamos deletar direto por simplicidade, 
+            // pois o usuário pode re-adicionar facilmente.
+            if (!isCloudConnected || !userId) return;
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'users', userId, 'transactions', id);
+                await deleteDoc(docRef);
+            } catch (error) {
+                console.error("Erro ao deletar:", error);
+            }
+        };
+
+        window.saveGoalToCloud = async function(newGoal) {
+            if (!isCloudConnected || !userId) return;
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'users', userId, 'settings', 'userPreferences');
+                await setDoc(docRef, { savingsGoal: newGoal }, { merge: true });
+                closeGoalModal();
+            } catch (error) {
+                console.error("Erro ao salvar meta:", error);
+            }
+        }
+
+        // Controle de Modais
+        window.openTransactionModal = function(type, txId = null) {
+            const modal = document.getElementById('transactionModal');
+            const content = document.getElementById('transactionModalContent');
+            const form = document.getElementById('transactionForm');
+            const statusSelect = document.getElementById('txStatus');
+            const title = document.getElementById('modalTitle');
+            
+            form.reset();
+            document.getElementById('txId').value = txId || '';
+            document.getElementById('txType').value = type;
+
+            // Configurar Modal baseado no Tipo
+            statusSelect.innerHTML = '';
+            if (type === 'Entrada' || type === 'Saída') {
+                statusSelect.innerHTML = `<option value="Realizada">Realizada</option>`;
+                statusSelect.disabled = true; // Status fixo
+            } else if (type === 'Conta') {
+                statusSelect.innerHTML = `
+                    <option value="Pendente">Pendente</option>
+                    <option value="Paga">Paga</option>
+                `;
+                statusSelect.disabled = false;
+            }
+
+            // Definir data de hoje como padrão
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            document.getElementById('txDate').value = `${yyyy}-${mm}-${dd}`;
+
+            if (txId) {
+                title.textContent = `Editar ${type}`;
+                // Carregar dados
+                const tx = allTransactions.find(t => t.id === txId);
+                if (tx) {
+                    document.getElementById('txDate').value = tx.date;
+                    document.getElementById('txValue').value = tx.value;
+                    document.getElementById('txDesc').value = tx.description;
+                    document.getElementById('txCategory').value = tx.category;
+                    if(type === 'Conta') document.getElementById('txStatus').value = tx.status;
+                }
+            } else {
+                title.textContent = type === 'Conta' ? 'Nova Conta a Pagar' : `Nova ${type}`;
+                // Se o botão foi clicado, ajustar a data para o mês atual selecionado no painel, se for diferente do atual
+                if(currentMonth !== today.getMonth() || currentYear !== today.getFullYear()) {
+                     const adjustedDate = new Date(currentYear, currentMonth, 1);
+                     const ayyyy = adjustedDate.getFullYear();
+                     const amm = String(adjustedDate.getMonth() + 1).padStart(2, '0');
+                     document.getElementById('txDate').value = `${ayyyy}-${amm}-01`;
+                }
+            }
+
+            modal.classList.remove('hidden');
+            // Pequeno delay para animação de fade in
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                content.classList.remove('scale-95');
+            }, 10);
+        };
+
+        window.closeTransactionModal = function() {
+            const modal = document.getElementById('transactionModal');
+            const content = document.getElementById('transactionModalContent');
+            
+            modal.classList.add('opacity-0');
+            content.classList.add('scale-95');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        };
+
+        window.editTransaction = function(id) {
+            const tx = allTransactions.find(t => t.id === id);
+            if (tx) {
+                openTransactionModal(tx.type, id);
+            }
+        };
+
+        window.openGoalModal = function() {
+            const modal = document.getElementById('goalModal');
+            document.getElementById('newGoalValue').value = savingsGoal;
+            
+            modal.classList.remove('hidden');
+            setTimeout(() => { modal.classList.remove('opacity-0'); }, 10);
+        };
+
+        window.closeGoalModal = function() {
+            const modal = document.getElementById('goalModal');
+            modal.classList.add('opacity-0');
+            setTimeout(() => { modal.classList.add('hidden'); }, 300);
+        };
+
+        // Event Listeners
+        document.addEventListener('DOMContentLoaded', () => {
+            initApp();
+
+            // Navegação de Meses
+            document.getElementById('prevMonthBtn').addEventListener('click', () => {
+                currentMonth--;
+                if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+                updateUI();
+            });
+
+            document.getElementById('nextMonthBtn').addEventListener('click', () => {
+                currentMonth++;
+                if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+                updateUI();
+            });
+
+            // Abas da Tabela
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.tab-btn').forEach(b => {
+                        b.classList.remove('active', 'text-blue-600', 'border-blue-600');
+                        b.classList.add('text-gray-500', 'border-transparent');
+                    });
+                    
+                    e.target.classList.remove('text-gray-500', 'border-transparent');
+                    e.target.classList.add('active', 'text-blue-600', 'border-blue-600');
+                    
+                    currentTab = e.target.dataset.tab;
+                    renderTable();
+                });
+            });
+
+            // Busca
+            document.getElementById('searchInput').addEventListener('input', (e) => {
+                searchQuery = e.target.value;
+                renderTable();
+            });
+
+            // Submissão do Form de Transação
+            document.getElementById('transactionForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                
+                const txData = {
+                    date: document.getElementById('txDate').value,
+                    value: parseFloat(document.getElementById('txValue').value),
+                    description: document.getElementById('txDesc').value,
+                    category: document.getElementById('txCategory').value,
+                    type: document.getElementById('txType').value,
+                    status: document.getElementById('txStatus').value || 'Realizada',
+                    createdAt: new Date().toISOString()
+                };
+
+                const txId = document.getElementById('txId').value;
+                if (txId) txData.id = txId;
+
+                saveTransactionToCloud(txData);
+            });
+
+            // Submissão do Form de Metas
+            document.getElementById('goalForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const val = parseFloat(document.getElementById('newGoalValue').value);
+                if (val >= 0) saveGoalToCloud(val);
+            });
+            
+            // População Local de Teste (Fallback)
+            window.loadLocalData = function() {
+                const today = new Date();
+                const m = String(today.getMonth() + 1).padStart(2, '0');
+                const y = today.getFullYear();
+                
+                allTransactions = [
+                    { id: '1', date: `${y}-${m}-01`, description: 'Salário Mensal', category: 'Salário', type: 'Entrada', status: 'Realizada', value: 3076.00 },
+                    { id: '2', date: `${y}-${m}-05`, description: 'Água', category: 'Serviços', type: 'Conta', status: 'Paga', value: 76.83 },
+                    { id: '3', date: `${y}-${m}-10`, description: 'Energia', category: 'Serviços', type: 'Conta', status: 'Paga', value: 141.63 },
+                    { id: '4', date: `${y}-${m}-15`, description: 'Internet', category: 'Serviços', type: 'Conta', status: 'Paga', value: 79.90 },
+                    { id: '5', date: `${y}-${m}-20`, description: 'Condomínio', category: 'Moradia', type: 'Conta', status: 'Pendente', value: 350.00 }
+                ];
+            }
+        });
+    </script>
+</body>
+</html>
